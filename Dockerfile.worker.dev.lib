@@ -1,0 +1,56 @@
+# Development Dockerfile for Archiyou Worker
+# Using local Archiyou library for development
+# Make sure its in ./lib/archiyou-core
+
+FROM node:22-alpine
+
+# Install build dependencies for native modules in one layer
+RUN apk update && apk upgrade && apk add --no-cache \
+    && npm install -g tsx \
+    && rm -rf /var/cache/apk/* \
+    && npm cache clean --force
+
+WORKDIR /app
+
+# Copy package files first for dependency caching
+COPY package*.json ./
+COPY lib/archiyou-core/package*.json ./lib/archiyou-core/
+
+# Install root dependencies first with optimizations
+RUN npm install --prefer-offline --no-audit --no-fund --progress=false --loglevel=error
+# => can take 30 seconds
+
+# Install archiyou-core dependencies with optimizations
+WORKDIR /app/lib/archiyou-core
+RUN npm install --prefer-offline --no-audit --no-fund --progress=false --loglevel=error
+# => can take up to 10 min in windows docker (slow!)
+
+# Copy remaining config files and source code (as root)
+WORKDIR /app
+COPY tsconfig.json ./
+COPY lib/archiyou-core/tsconfig.json ./lib/archiyou-core/
+COPY src/ ./src/
+COPY lib/ ./lib/
+COPY secrets/ ./secrets/
+
+# Build archiyou-core (Not really needed in dev, but kept for consistency)
+# WORKDIR /app/lib/archiyou-core
+# RUN npm run build || echo "Build failed, continuing with source files"
+
+# Return to app directory
+WORKDIR /app
+
+# Importantly, set NODE_PATH for module resolution
+ENV NODE_PATH="/app/node_modules:/app/lib/archiyou-core/node_modules"
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD node -e "console.log('Worker health check')" || exit 1
+
+# Environment variables
+ENV NODE_ENV=development
+ENV REDIS_HOST=redis
+ENV REDIS_PORT=6379
+
+# Start the worker
+CMD ["tsx", "src/worker.ts"]
