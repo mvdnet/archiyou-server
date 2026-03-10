@@ -68,19 +68,30 @@ You can access it at http://localhost:4000/.
 
 # Development with archiyou-core
 
-To develop archiyou-core along side the server:
+To develop archiyou-core along side the server. First place archiyou-core inside local libs/ directory:
 
 ```bash
 mkdir libs/
 cd libs/
 git clone https://github.com/ArchiyouApp/archiyou-core.git
+cd archiyou-core
 # some branch
 git checkout develop
+# for local use: build it first
+pnpm build
+# then link it
+pnpm link
+# now go to main archiyou-server dir
+cd ../..
+# link it. it overrides the module in node_modules
+pnpm link archiyou
+# UNDO link
+pnpm unlink archiyou
+# reinstall from registry
+pnpm install archiyou 
 ```
 
-If docker-compose.yml 
-
-
+The Docker development stack (docker-compose.yml) automaticaly picks up the local library, builds it and links it. 
 
 # Production
 

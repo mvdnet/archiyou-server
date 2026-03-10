@@ -241,6 +241,18 @@ export class Library
         }
     }
 
+    /** Get script by external path {author}/{scriptName}:{version} */
+    async getScriptByPath(path:string): Promise<Script | null>
+    {
+        const match = path.match(/^([^\/]+)\/([^:]+):(.+)$/);
+        if (!match) {
+            console.error(`Invalid script path format: "${path}"`);
+            return null;
+        }
+        const [, author, scriptName, version] = match;
+        return this.getScript(author, scriptName, version);
+    }
+
     //// MORE ADVANCED SCRIPT MANAGEMENT ////
 
     async getLatestScriptVersion(author: string, scriptName: string): Promise<Script | null>

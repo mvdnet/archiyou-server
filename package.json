@@ -14,13 +14,14 @@
     "test:unit": "vitest run ./tests/unit/",
     "test:integration": "vitest run ./tests/integration/",
     "test:runner": "vitest run ./tests/unit/runner.test.ts",
-    "test:library": "vitest run ./tests/unit/library.test.ts"
+    "test:library": "vitest run ./tests/unit/library.test.ts",
+    "test:script": "vitest run ./tests/unit/executeScript.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",
     "@fastify/jwt": "^8.0.1",
     "archiver": "^7.0.1",
-    "archiyou": "link:../../.local/share/pnpm/global/5/node_modules/archiyou",
+    "archiyou": "0.7.2",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.70.4",
     "dotenv": "^17.3.1",

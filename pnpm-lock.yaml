@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  archiyou: link:../../.local/share/pnpm/global/5/node_modules/archiyou
+  archiyou: link:../../../../../../../home/mvdnet/.local/share/pnpm/global/5/node_modules/archiyou
 
 importers:
 
@@ -21,8 +21,8 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1
       archiyou:
-        specifier: link:../../.local/share/pnpm/global/5/node_modules/archiyou
-        version: link:../../.local/share/pnpm/global/5/node_modules/archiyou
+        specifier: link:../../../../../../../home/mvdnet/.local/share/pnpm/global/5/node_modules/archiyou
+        version: link:../../../../../../../home/mvdnet/.local/share/pnpm/global/5/node_modules/archiyou
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3

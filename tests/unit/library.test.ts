@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { Library } from '../../src/Library.js';
+import { Library } from '../../src/Library';
 import { Script, ScriptData, ScriptPublished } from 'archiyou';
 //import { Script, ScriptData, ScriptPublished } from '../../lib/archiyou-core/src/internal';
 
