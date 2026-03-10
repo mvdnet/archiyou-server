@@ -1,7 +1,9 @@
 import { Worker, Job } from 'bullmq';
 import { Redis } from 'ioredis';
 
-import { Runner, type RunnerScriptExecutionRequest, isRunnerScriptExecutionRequest, convertBinaryToBase64 } 
+import type { RunnerScriptExecutionRequest } from 'archiyou';
+
+import { Runner, isRunnerScriptExecutionRequest, convertBinaryToBase64 } 
     from 'archiyou';
 
 import type { QueueTaskData, QueueTaskResult, QueueDebugTask, RedisConfig } from './types';

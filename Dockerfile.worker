@@ -4,19 +4,19 @@
 # Use Node.js 22
 FROM node:22-alpine
 
-# Install build dependencies for native modules in one layer
+# Install pnpm and build dependencies
 RUN apk update && apk upgrade && apk add --no-cache \
-    && npm install -g tsx \
+    && npm install -g pnpm tsx \
     && rm -rf /var/cache/apk/* \
     && npm cache clean --force
 
 WORKDIR /app
 
 # Copy package files first for dependency caching
-COPY package*.json ./
+COPY package.json pnpm-lock.yaml ./
 
-# Install root dependencies first with optimizations
-RUN npm install --prefer-offline --no-audit --no-fund --progress=false --loglevel=error
+# Install root dependencies
+RUN pnpm install --frozen-lockfile --prod
 # => can take 30 seconds
 
 # Copy remaining config files and source code (as root)

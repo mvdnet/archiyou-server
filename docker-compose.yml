@@ -24,7 +24,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile.api
+      dockerfile: Dockerfile.api.dev
     container_name: archiyou-api
     ports:
       - "4000:4000"
@@ -42,13 +42,15 @@ services:
       # mount script directory
       - ./scripts:/app/scripts
       - ./logs:/app/logs
+      # for local library development
+      - ./libs/archiyou-core:/libs/archiyou-core
     command: sh -c "tsx src/ApiServer.ts 2>&1 | tee /app/logs/api.log"
 
   # Execution Worker - Development version with full dependencies
   worker:
     build:
       context: .
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile.worker.dev
     container_name: archiyou-worker
     env_file: .env # all in local .env file
     environment:
@@ -70,6 +72,8 @@ services:
       - archiyou-network
     volumes:
       - ./logs:/app/logs
+      # for local library development
+      - ./libs/archiyou-core:/libs/archiyou-core 
     command: sh -c "tsx src/worker.ts 2>&1 | tee /app/logs/worker.log"
 
 volumes:

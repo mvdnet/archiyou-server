@@ -66,6 +66,22 @@ pnpm docker:api:dev
 
 You can access it at http://localhost:4000/.
 
+# Development with archiyou-core
+
+To develop archiyou-core along side the server:
+
+```bash
+mkdir libs/
+cd libs/
+git clone https://github.com/ArchiyouApp/archiyou-core.git
+# some branch
+git checkout develop
+```
+
+If docker-compose.yml 
+
+
+
 # Production
 
 Archiyou uses this stack in production. Caddy is added as SSL certicate manager/proxy.
