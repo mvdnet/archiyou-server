@@ -601,8 +601,37 @@ calc.table(
 
 //// ENERGY CALCULATION ////
 
+let ENERGY_RESULTS; 
 if($ENERGY_CALC)
 {
+    // util function
+    function valueToColor(value, min, max, colorMin, colorMax)
+    {
+        const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
+
+        const parseHex = (hex) => {
+            const h = hex.replace('#', '');
+            return [
+                parseInt(h.substring(0, 2), 16),
+                parseInt(h.substring(2, 4), 16),
+                parseInt(h.substring(4, 6), 16)
+            ];
+        };
+
+        const toHex = (n) => Math.round(n).toString(16).padStart(2, '0');
+
+        const [r1, g1, b1] = parseHex(colorMin);
+        const [r2, g2, b2] = parseHex(colorMax);
+
+        const r = r1 + t * (r2 - r1);
+        const g = g1 + t * (g2 - g1);
+        const b = b1 + t * (b2 - b1);
+
+        return '#' + toHex(r) + toHex(g) + toHex(b);
+    }
+
+
+    print('Energy calculation');
     // draw noth arrow for orientation
     layer('energy');
     const COMPASS_RADIUS = 50;
@@ -615,57 +644,123 @@ if($ENERGY_CALC)
     layer('roof').shapes().hide();
     energyMass = wallFrontFace.extruded(DEPTH,[0,1,0]).color('blue');
 
-    function azimuthToName(azimuth)
+    function generateId(azimuth, tilt)
     {
         const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         const index = Math.round(azimuth / 45) % 8;
-        return directions[index];
+        return ((tilt < 90) ? 'R' : '') + directions[index]; // R for roof, to RW, RE, RS
     }
 
-    const energyFaces = energyMass.faces().toArray().map((f,i) => {
+    const energyFaces = [...energyMass.faces().toArray()].map((f,i) => {
         try {
+            console.log('==== FACE ' + i + ' ====');
             const n = f.normal();
-            const azimuth = (90 - f.normal().angleXY() + 360) % 360; // convert XY angle to azimuth with 0 = north
-            const tilt = f.normal().angle([0,0,1]); // tilt is angle between Z axis and normal, so 0 = horizontal, 90 = vertical
-            return { id: azimuthToName(azimuth), azimuth_deg: azimuth, tilt_deg : tilt }    
+            console.log('Normal: ' + n.toString());
+
+            if(n.equals(0,0,-1)){ return null; } // skip ground plane faces
+
+            const xyAngle = (n.x === 0 && n.y === 0) ? 0 : n.angleXY();
+            let azimuth = ((90 - xyAngle - $ENERGY_AZIMUTH + 360) % 360); // convert XY angle to azimuth with 0 = north
+            if(azimuth < 0) azimuth += 360; 
+            const tilt = n.angle([0,0,1]); // tilt is angle between Z axis and normal, so 0 = horizontal, 90 = vertical
+            return { 
+                id: generateId(azimuth, tilt),
+                face: f, // save reference to face for coloring later
+                area_m2: (f.area()/10000).toFixed(1), // cm2 => m2
+                azimuth_deg: azimuth, 
+                tilt_deg : tilt 
+            }    
         }
-        catch(e){ return null; } // some weird normal length = 0 bug
+        catch(e)
+        { 
+            console.log('Error processing face ' + i + ': ' + e);
+            return null; 
+        } // some weird normal length = 0 bug
     }).filter(f => f !== null);
 
-    const r = await services.energy({
+    console.log('=== ENERGY FACES ===');
+    console.log(energyMass.faces().count());
+    console.log(energyMass.faces().toArray().map(f => f.isPlanar()));
+    
+    console.log(energyFaces.length);
+
+    ENERGY_RESULTS = await services.energy({
         location : { lng : 4.9041, lat : 52.3676 },
         building_volume_m3 : volumeNet,
         building_floor_area_m2 : floorAreaNet,
-        planes: energyFaces
+        planes: energyFaces.map(f => { const ff = { ...f }; delete ff['face']; return ff; }), // remove face data for service call
     })
 
-    print(JSON.stringify(r));
+    // Color code the faces
+    energyMass.hide();
+
+    // First result stats
+    const maxIrradiance = Math.max(...ENERGY_RESULTS.planes.map(p => p.day_avg_irradiance_kwh_m2 * p.area_m2));
+    const minIrradiance = Math.min(...ENERGY_RESULTS.planes.map(p => p.day_avg_irradiance_kwh_m2 * p.area_m2));
+
+    energyFaces
+        .forEach((f,i) => 
+        {
+            const col = valueToColor(
+                    ENERGY_RESULTS.planes[i].day_avg_irradiance_kwh_m2 * ENERGY_RESULTS.planes[i].area_m2, 
+                    minIrradiance, maxIrradiance, 
+                    '#0000ff', '#ffff00');
+            console.log('=== COL ===');
+            console.log(col);
+            f.face.copy().color(col);
+            // make smaller version of face wire to show window to wall ratio
+            if(ENERGY_RESULTS.planes[i].wwr_max) f.face.toWire().scale(ENERGY_RESULTS.planes[i].wwr_max).color('red');
+            if(ENERGY_RESULTS.planes[i].wwr_avg) f.face.toWire().scale(ENERGY_RESULTS.planes[i].wwr_avg).color('black');
+            // if(ENERGY_RESULTS.planes[i].wwr_min) f.face.toWire().scale(ENERGY_RESULTS.planes[i].wwr_min).color('blue');
+        });
+
+    // print overview
+    energyFaces.forEach((f,i) => print(f.id + ': A=' + f.area_m2 + 'm2, az: ' + f.azimuth_deg.toFixed(0) + ' - tilt: ' + f.tilt_deg.toFixed(0) + ' - irr: ' + (ENERGY_RESULTS.planes[i].day_avg_irradiance_kwh_m2 * ENERGY_RESULTS.planes[i].area_m2).toFixed(2) + ' kWh/day'));
 }
 
 //// METRICS ////
 
-calc.metric('area (net)', floorAreaNet, { unit: 'm2', icon: 'shape-rectangle-plus' });
-calc.metric('volume (net)', volumeNet, { unit: 'm3', icon:'cube' });
-
-const FULL_SERVICE_BASE_PRICE_EUR_M2_UNTIL_AREA = [
-                        { area: 30, price: 4200 },
-                        { area: 60, price: 4000 },
-                        { area: 100, price: 3300 },
-                        { area: 130, price: 2900 },
-                        { area: 500, price: 2700 }, 
-                    ];
-                    
-pricePerM2 = FULL_SERVICE_BASE_PRICE_EUR_M2_UNTIL_AREA
-                .find(ap => floorAreaNet <= ap.area)?.price;
-
-if(pricePerM2)
+if(!$ENERGY_CALC)
 {
-    const PRICE_FROM_FACTOR = 0.5; // with all discounts
-    calc.metric('price (DIY)', Math.round(pricePerM2*floorAreaNet/1000*PRICE_FROM_FACTOR) + 'k', { unit: 'EUR', icon: 'currency-eur' });
-    calc.metric('price (full)', Math.round(pricePerM2*floorAreaNet/1000) + 'k', { unit: 'EUR', icon: 'currency-eur' });
-    //calc.metric('price/area', pricePerM2, { unit: 'EUR/m2', icon: 'currency-eur' });
+    calc.metric('area (net)', floorAreaNet, { unit: 'm2', icon: 'shape-rectangle-plus' });
+    calc.metric('volume (net)', volumeNet, { unit: 'm3', icon:'cube' });
+
+    const FULL_SERVICE_BASE_PRICE_EUR_M2_UNTIL_AREA = [
+                            { area: 30, price: 4200 },
+                            { area: 60, price: 4000 },
+                            { area: 100, price: 3300 },
+                            { area: 130, price: 2900 },
+                            { area: 500, price: 2700 }, 
+                        ];
+                        
+    pricePerM2 = FULL_SERVICE_BASE_PRICE_EUR_M2_UNTIL_AREA
+                    .find(ap => floorAreaNet <= ap.area)?.price;
+
+    if(pricePerM2)
+    {
+        const PRICE_FROM_FACTOR = 0.5; // with all discounts
+        calc.metric('price (DIY)', Math.round(pricePerM2*floorAreaNet/1000*PRICE_FROM_FACTOR) + 'k', { unit: 'EUR', icon: 'currency-eur' });
+        calc.metric('price (full)', Math.round(pricePerM2*floorAreaNet/1000) + 'k', { unit: 'EUR', icon: 'currency-eur' });
+        //calc.metric('price/area', pricePerM2, { unit: 'EUR/m2', icon: 'currency-eur' });
+    }
 }
-        
+else {
+    // Energy metrics
+    const energySolarPotential = ENERGY_RESULTS.planes.reduce((sum, p) => (p.id.includes('R')) ? (sum + p.day_avg_irradiance_kwh_m2 * p.area_m2 * 0.15) : sum, 0).toFixed(1); 
+    const energyColdestDay = ENERGY_RESULTS.coldest_day.max_temp_c + ' @' + new Date(ENERGY_RESULTS.coldest_day.date).getDate() + '/' + (new Date(ENERGY_RESULTS.coldest_day.date).getMonth()+1);
+    const energyWarmestDay = ENERGY_RESULTS.warmest_day.max_temp_c + ' @' +new Date(ENERGY_RESULTS.warmest_day.date).getDate() + '/' + (new Date(ENERGY_RESULTS.warmest_day.date).getMonth()+1);
+    
+    const energyHeatDemandColdest = ENERGY_RESULTS.building_heating_demand_kwh_day.toFixed(1);
+
+    const energyPassiveGainWarmest = (ENERGY_RESULTS.planes.reduce((sum, p) => sum + (p.wwr_avg_warmest_solar_heat_gain_kwh_m2 || 0), 0)).toFixed(1);
+    const energyPassiveGainColdest = (ENERGY_RESULTS.planes.reduce((sum, p) => sum + (p.wwr_avg_coldest_solar_heat_gain_kwh_m2 || 0), 0)).toFixed(1);
+
+    calc.metric('coldest day', energyColdestDay, { icon: 'snowflake' });
+    calc.metric('warmest day', energyWarmestDay, { icon: 'weather-sunny' });
+    calc.metric('solar energy (kWh/day)', energySolarPotential, { unit: 'kWh/day', icon: 'solar-panel' });
+    calc.metric('max heat demand', energyHeatDemandColdest, { unit: 'kWh/day', icon: 'fire' });
+    calc.metric('passive gain',  '[' + energyPassiveGainColdest + '-' + energyPassiveGainWarmest + ']', { unit: 'kWh/day', icon: 'white-balance-sunny' });
+}
 
 
 //// AREAS TABLE ////

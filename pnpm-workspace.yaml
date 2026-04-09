@@ -1,2 +1,5 @@
+packages:
+  - libs/*
+
 overrides:
-  archiyou: link:../../../../../../../home/mvdnet/.local/share/pnpm/global/5/node_modules/archiyou
+  archiyou: link:./libs/archiyou-core

@@ -6,7 +6,12 @@ import { Library } from '../../src/Library';
 
 //// SETUP ////
 
-const SCRIPT_TEST_PATH = 'archiyou/urhousesketch:0.5.2';
+//const SCRIPT_TEST_PATH = 'archiyou/urhousesketch:0.5.2';
+const SCRIPT_TEST_PATH = 'ramon/bankje:0.5.0';
+const SCRIPT_TEST_PARAMS = {
+    // Leave empty for defaults
+    // ENERGY_CALC: true,
+}
 
 let runner: Runner;
 let library: Library;
@@ -42,7 +47,7 @@ describe('Should load the script', () =>
 
         const req = {
             script: script,
-            params: {}, // defaults
+            params: SCRIPT_TEST_PARAMS, // defaults
             outputs: ['default/model/glb']
         };
         const result = await runner.execute(req);
